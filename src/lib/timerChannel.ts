@@ -1,6 +1,7 @@
-import { TimerData, TimerState, DEFAULT_TIMER_CONFIG } from './timerTypes';
+import { TimerData, DEFAULT_TIMER_CONFIG } from './timerTypes';
 
 const CHANNEL_NAME = 'presentation-timer';
+const SYNC_INTERVAL = 100; // Sync every 100ms for smooth updates
 
 type MessageType = 'STATE_UPDATE' | 'REQUEST_SYNC' | 'COMMAND';
 
@@ -19,8 +20,9 @@ class TimerChannel {
     countdownSeconds: DEFAULT_TIMER_CONFIG.preCountdownDuration,
     totalDuration: DEFAULT_TIMER_CONFIG.totalDuration,
     preCountdownDuration: DEFAULT_TIMER_CONFIG.preCountdownDuration,
+    stateStartedAt: null,
   };
-  private intervalId: number | null = null;
+  private syncIntervalId: number | null = null;
   private isController: boolean = false;
 
   constructor() {
@@ -33,14 +35,20 @@ class TimerChannel {
         this.broadcast({ type: 'REQUEST_SYNC', payload: {}, timestamp: Date.now() });
       }, 100);
     }
+    
+    // Start the sync interval - all clients run this to calculate current time
+    this.startSyncInterval();
   }
 
   private handleMessage(event: MessageEvent<TimerMessage>) {
-    const { type, payload, timestamp } = event.data;
+    const { type, payload } = event.data;
 
     switch (type) {
       case 'STATE_UPDATE':
-        this.currentState = { ...this.currentState, ...payload };
+        // Update state from the controller
+        this.currentState = { ...this.currentState, ...payload } as TimerData;
+        // Immediately recalculate and notify
+        this.calculateCurrentTime();
         this.notifyListeners();
         break;
       case 'REQUEST_SYNC':
@@ -73,66 +81,94 @@ class TimerChannel {
   }
 
   private notifyListeners() {
-    this.listeners.forEach(listener => listener(this.currentState));
+    // Create a new object reference so React detects the change
+    const stateSnapshot = { ...this.currentState };
+    this.listeners.forEach(listener => listener(stateSnapshot));
   }
 
-  private startInterval() {
-    if (this.intervalId) return;
+  private startSyncInterval() {
+    if (this.syncIntervalId) return;
     
-    this.intervalId = window.setInterval(() => {
-      this.tick();
-    }, 1000);
+    this.syncIntervalId = window.setInterval(() => {
+      this.calculateCurrentTime();
+      this.notifyListeners();
+    }, SYNC_INTERVAL);
   }
 
-  private stopInterval() {
-    if (this.intervalId) {
-      clearInterval(this.intervalId);
-      this.intervalId = null;
+  private stopSyncInterval() {
+    if (this.syncIntervalId) {
+      clearInterval(this.syncIntervalId);
+      this.syncIntervalId = null;
     }
   }
 
-  private tick() {
-    const { state, remainingSeconds, countdownSeconds } = this.currentState;
+  /**
+   * Calculate the current time based on when the state started.
+   * This ensures all clients show the same time regardless of when they connected.
+   */
+  private calculateCurrentTime() {
+    const { state, stateStartedAt, preCountdownDuration, totalDuration } = this.currentState;
+    
+    if (!stateStartedAt) return;
+    
+    const now = Date.now();
+    const elapsedMs = now - stateStartedAt;
+    const elapsedSeconds = Math.floor(elapsedMs / 1000);
 
     if (state === 'COUNTDOWN') {
-      if (countdownSeconds > 1) {
-        this.currentState.countdownSeconds = countdownSeconds - 1;
+      const newCountdown = preCountdownDuration - elapsedSeconds;
+      if (newCountdown > 0) {
+        this.currentState.countdownSeconds = newCountdown;
       } else {
+        // Transition to RUNNING - all clients need to update their local state
         this.currentState.state = 'RUNNING';
         this.currentState.countdownSeconds = 0;
+        // The running phase starts after the countdown finished
+        this.currentState.stateStartedAt = stateStartedAt + (preCountdownDuration * 1000);
+        // Only controller broadcasts the state change
+        if (this.isController) {
+          this.broadcastState();
+        }
       }
     } else if (state === 'RUNNING') {
-      if (remainingSeconds > 0) {
-        this.currentState.remainingSeconds = remainingSeconds - 1;
-      } else {
+      const newRemaining = totalDuration - elapsedSeconds;
+      this.currentState.remainingSeconds = newRemaining;
+      
+      // Transition to TIME_UP when time reaches zero, but keep counting
+      if (newRemaining <= 0 && this.currentState.state !== 'TIME_UP') {
         this.currentState.state = 'TIME_UP';
-        this.stopInterval();
+        // Only controller broadcasts the state change
+        if (this.isController) {
+          this.broadcastState();
+        }
       }
+    } else if (state === 'TIME_UP') {
+      // Continue counting negative time
+      const newRemaining = totalDuration - elapsedSeconds;
+      this.currentState.remainingSeconds = newRemaining;
     }
-
-    this.broadcastState();
-    this.notifyListeners();
   }
 
   private handleStart() {
     if (this.currentState.state !== 'IDLE') return;
     
     this.isController = true;
+    const now = Date.now();
     this.currentState.state = 'COUNTDOWN';
     this.currentState.countdownSeconds = this.currentState.preCountdownDuration;
-    this.startInterval();
+    this.currentState.stateStartedAt = now;
     this.broadcastState();
     this.notifyListeners();
   }
 
   private handleReset() {
-    this.stopInterval();
     this.currentState = {
       state: 'IDLE',
       remainingSeconds: DEFAULT_TIMER_CONFIG.totalDuration,
       countdownSeconds: DEFAULT_TIMER_CONFIG.preCountdownDuration,
       totalDuration: DEFAULT_TIMER_CONFIG.totalDuration,
       preCountdownDuration: DEFAULT_TIMER_CONFIG.preCountdownDuration,
+      stateStartedAt: null,
     };
     this.broadcastState();
     this.notifyListeners();
@@ -140,7 +176,8 @@ class TimerChannel {
 
   subscribe(listener: (data: TimerData) => void): () => void {
     this.listeners.add(listener);
-    listener(this.currentState);
+    // Create a new object reference so React detects the change
+    listener({ ...this.currentState });
     return () => this.listeners.delete(listener);
   }
 
@@ -152,10 +189,9 @@ class TimerChannel {
   }
 
   reset() {
-    if (this.currentState.state === 'TIME_UP' || this.currentState.state === 'IDLE') {
-      this.handleReset();
-      this.broadcast({ type: 'COMMAND', payload: { command: 'RESET' }, timestamp: Date.now() });
-    }
+    // Allow reset from any state to recover from stuck timers
+    this.handleReset();
+    this.broadcast({ type: 'COMMAND', payload: { command: 'RESET' }, timestamp: Date.now() });
   }
 
   getState(): TimerData {
@@ -167,7 +203,7 @@ class TimerChannel {
   }
 
   destroy() {
-    this.stopInterval();
+    this.stopSyncInterval();
     this.channel?.close();
   }
 }

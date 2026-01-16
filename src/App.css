@@ -1,8 +1,6 @@
+/* Removed max-width, margin, padding constraints to not interfere with fullscreen views */
 #root {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  text-align: center;
+  min-height: 100%;
 }
 
 .logo {

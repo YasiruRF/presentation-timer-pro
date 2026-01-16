@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTimer } from '@/hooks/useTimer';
 import { formatTime, getTimerColorClass } from '@/lib/timerTypes';
@@ -8,6 +9,27 @@ import { Play, RotateCcw, Monitor, Users, ExternalLink } from 'lucide-react';
 export function ControlPanel() {
   const { state, remainingSeconds, countdownSeconds, start, reset, canStart, canReset } = useTimer(true);
   const timerColorClass = getTimerColorClass(remainingSeconds, state);
+
+  // Keyboard controls
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore if user is typing in an input
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      
+      if (e.code === 'Space' && canStart) {
+        e.preventDefault();
+        start();
+      } else if ((e.code === 'KeyR' || e.code === 'Enter') && canReset) {
+        e.preventDefault();
+        reset();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [canStart, canReset, start, reset]);
 
   const openPresenterView = () => {
     window.open('/presenter', 'presenter', 'width=1200,height=800');
@@ -130,7 +152,7 @@ export function ControlPanel() {
                 <span className="text-muted-foreground">Start timer</span>
               </div>
               <div className="flex items-center gap-2">
-                <kbd className="px-2 py-1 bg-secondary rounded text-xs font-mono">R</kbd>
+                <kbd className="px-2 py-1 bg-secondary rounded text-xs font-mono">ENTER</kbd>
                 <span className="text-muted-foreground">Reset timer</span>
               </div>
               <div className="flex items-center gap-2">

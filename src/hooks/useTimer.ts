@@ -9,6 +9,7 @@ export function useTimer(isController: boolean = false) {
     countdownSeconds: DEFAULT_TIMER_CONFIG.preCountdownDuration,
     totalDuration: DEFAULT_TIMER_CONFIG.totalDuration,
     preCountdownDuration: DEFAULT_TIMER_CONFIG.preCountdownDuration,
+    stateStartedAt: null,
   });
 
   useEffect(() => {
@@ -42,6 +43,6 @@ export function useTimer(isController: boolean = false) {
     start,
     reset,
     canStart: timerData.state === 'IDLE',
-    canReset: timerData.state === 'TIME_UP' || timerData.state === 'IDLE',
+    canReset: true, // Always allow reset to recover from stuck states
   };
 }

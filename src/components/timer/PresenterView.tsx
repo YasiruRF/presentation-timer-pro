@@ -14,7 +14,7 @@ export function PresenterView() {
       if (e.code === 'Space' && canStart) {
         e.preventDefault();
         start();
-      } else if (e.code === 'KeyR' && canReset) {
+      } else if ((e.code === 'KeyR' || e.code === 'Enter') && canReset) {
         e.preventDefault();
         reset();
       } else if (e.code === 'KeyF') {
@@ -81,7 +81,7 @@ export function PresenterView() {
 
         {state === 'TIME_UP' && (
           <div className="mt-8">
-            <p className="control-hint text-timer-danger">Time's up! Press R to reset</p>
+            <p className="control-hint text-timer-danger">Time's up! Press ENTER to reset</p>
           </div>
         )}
       </div>
@@ -105,7 +105,7 @@ export function PresenterView() {
           <span className="control-hint text-xs opacity-60">SPACE: Start</span>
         )}
         {canReset && state === 'TIME_UP' && (
-          <span className="control-hint text-xs opacity-60">R: Reset</span>
+          <span className="control-hint text-xs opacity-60">ENTER / R: Reset</span>
         )}
       </div>
     </div>

@@ -6,6 +6,8 @@ export interface TimerData {
   countdownSeconds: number;
   totalDuration: number;
   preCountdownDuration: number;
+  // Timestamp when the current state started (for sync)
+  stateStartedAt: number | null;
 }
 
 export const DEFAULT_TIMER_CONFIG = {
@@ -14,9 +16,12 @@ export const DEFAULT_TIMER_CONFIG = {
 };
 
 export function formatTime(seconds: number): string {
-  const mins = Math.floor(Math.max(0, seconds) / 60);
-  const secs = Math.max(0, seconds) % 60;
-  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  const isNegative = seconds < 0;
+  const absSeconds = Math.abs(seconds);
+  const mins = Math.floor(absSeconds / 60);
+  const secs = absSeconds % 60;
+  const timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  return isNegative ? `-${timeStr}` : timeStr;
 }
 
 export function getTimerColorClass(remainingSeconds: number, state: TimerState): string {
