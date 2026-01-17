@@ -181,6 +181,7 @@ class TimerChannel {
   private handlePause() {
     if (this.currentState.state !== 'RUNNING' && this.currentState.state !== 'COUNTDOWN') return;
     
+    this.isController = true;
     // Calculate current remaining time before pausing
     this.calculateCurrentTime();
     
@@ -193,6 +194,7 @@ class TimerChannel {
   private handleResume() {
     if (this.currentState.state !== 'PAUSED') return;
     
+    this.isController = true;
     const now = Date.now();
     this.currentState.state = 'RUNNING';
     // Calculate stateStartedAt based on remaining time so the timer continues from where it paused
