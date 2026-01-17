@@ -7,7 +7,7 @@ type MessageType = 'STATE_UPDATE' | 'REQUEST_SYNC' | 'COMMAND';
 
 interface TimerMessage {
   type: MessageType;
-  payload: Partial<TimerData> | { command: 'START' | 'RESET' };
+  payload: Partial<TimerData> | { command: 'START' | 'RESET' | 'PAUSE' | 'RESUME' };
   timestamp: number;
 }
 
@@ -62,6 +62,10 @@ class TimerChannel {
             this.handleStart();
           } else if (payload.command === 'RESET') {
             this.handleReset();
+          } else if (payload.command === 'PAUSE') {
+            this.handlePause();
+          } else if (payload.command === 'RESUME') {
+            this.handleResume();
           }
         }
         break;
@@ -174,6 +178,29 @@ class TimerChannel {
     this.notifyListeners();
   }
 
+  private handlePause() {
+    if (this.currentState.state !== 'RUNNING' && this.currentState.state !== 'COUNTDOWN') return;
+    
+    // Calculate current remaining time before pausing
+    this.calculateCurrentTime();
+    
+    this.currentState.state = 'PAUSED';
+    this.currentState.stateStartedAt = null;
+    this.broadcastState();
+    this.notifyListeners();
+  }
+
+  private handleResume() {
+    if (this.currentState.state !== 'PAUSED') return;
+    
+    const now = Date.now();
+    this.currentState.state = 'RUNNING';
+    // Calculate stateStartedAt based on remaining time so the timer continues from where it paused
+    this.currentState.stateStartedAt = now - ((this.currentState.totalDuration - this.currentState.remainingSeconds) * 1000);
+    this.broadcastState();
+    this.notifyListeners();
+  }
+
   subscribe(listener: (data: TimerData) => void): () => void {
     this.listeners.add(listener);
     // Create a new object reference so React detects the change
@@ -192,6 +219,20 @@ class TimerChannel {
     // Allow reset from any state to recover from stuck timers
     this.handleReset();
     this.broadcast({ type: 'COMMAND', payload: { command: 'RESET' }, timestamp: Date.now() });
+  }
+
+  pause() {
+    if (this.currentState.state === 'RUNNING' || this.currentState.state === 'COUNTDOWN') {
+      this.handlePause();
+      this.broadcast({ type: 'COMMAND', payload: { command: 'PAUSE' }, timestamp: Date.now() });
+    }
+  }
+
+  resume() {
+    if (this.currentState.state === 'PAUSED') {
+      this.handleResume();
+      this.broadcast({ type: 'COMMAND', payload: { command: 'RESUME' }, timestamp: Date.now() });
+    }
   }
 
   getState(): TimerData {

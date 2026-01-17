@@ -38,11 +38,24 @@ export function useTimer(isController: boolean = false) {
     channel.reset();
   }, []);
 
+  const pause = useCallback(() => {
+    const channel = getTimerChannel();
+    channel.pause();
+  }, []);
+
+  const resume = useCallback(() => {
+    const channel = getTimerChannel();
+    channel.resume();
+  }, []);
+
   return {
     ...timerData,
     start,
     reset,
-    canStart: timerData.state === 'IDLE',
+    pause,
+    resume,
+    canStart: timerData.state === 'IDLE' || timerData.state === 'PAUSED',
+    canPause: timerData.state === 'RUNNING' || timerData.state === 'COUNTDOWN',
     canReset: true, // Always allow reset to recover from stuck states
   };
 }

@@ -1,4 +1,4 @@
-export type TimerState = 'IDLE' | 'COUNTDOWN' | 'RUNNING' | 'TIME_UP';
+export type TimerState = 'IDLE' | 'COUNTDOWN' | 'RUNNING' | 'PAUSED' | 'TIME_UP';
 
 export interface TimerData {
   state: TimerState;

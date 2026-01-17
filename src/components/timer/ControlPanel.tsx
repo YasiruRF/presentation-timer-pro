@@ -4,10 +4,10 @@ import { useTimer } from '@/hooks/useTimer';
 import { formatTime, getTimerColorClass } from '@/lib/timerTypes';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Play, RotateCcw, Monitor, Users, ExternalLink } from 'lucide-react';
+import { Play, Pause, RotateCcw, Monitor, Users, ExternalLink } from 'lucide-react';
 
 export function ControlPanel() {
-  const { state, remainingSeconds, countdownSeconds, start, reset, canStart, canReset } = useTimer(true);
+  const { state, remainingSeconds, countdownSeconds, start, reset, pause, resume, canStart, canPause, canReset } = useTimer(true);
   const timerColorClass = getTimerColorClass(remainingSeconds, state);
 
   // Keyboard controls
@@ -18,9 +18,15 @@ export function ControlPanel() {
         return;
       }
       
-      if (e.code === 'Space' && canStart) {
+      if (e.code === 'Space') {
         e.preventDefault();
-        start();
+        if (canPause) {
+          pause();
+        } else if (state === 'PAUSED') {
+          resume();
+        } else if (state === 'IDLE') {
+          start();
+        }
       } else if ((e.code === 'KeyR' || e.code === 'Enter') && canReset) {
         e.preventDefault();
         reset();
@@ -29,7 +35,7 @@ export function ControlPanel() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [canStart, canReset, start, reset]);
+  }, [canStart, canPause, canReset, start, pause, resume, reset, state]);
 
   const openPresenterView = () => {
     window.open('/presenter', 'presenter', 'width=1200,height=800');
@@ -64,7 +70,7 @@ export function ControlPanel() {
               ) : (
                 <>
                   <p className="text-sm text-muted-foreground uppercase tracking-wider">
-                    {state === 'IDLE' ? 'Ready' : state === 'RUNNING' ? 'Running' : 'Finished'}
+                    {state === 'IDLE' ? 'Ready' : state === 'RUNNING' ? 'Running' : state === 'PAUSED' ? 'Paused' : 'Finished'}
                   </p>
                   <div className={`timer-display text-8xl font-bold ${timerColorClass}`}>
                     {formatTime(remainingSeconds)}
@@ -79,6 +85,7 @@ export function ControlPanel() {
                     state === 'IDLE' ? 'bg-muted-foreground' :
                     state === 'COUNTDOWN' ? 'bg-timer-warning animate-pulse' :
                     state === 'RUNNING' ? 'bg-timer-safe' :
+                    state === 'PAUSED' ? 'bg-timer-warning' :
                     'bg-timer-danger'
                   }`}
                 />
@@ -90,14 +97,35 @@ export function ControlPanel() {
 
         {/* Controls */}
         <div className="flex justify-center gap-4">
+          {state === 'PAUSED' ? (
+            <Button
+              size="lg"
+              onClick={resume}
+              className="px-8"
+            >
+              <Play className="w-5 h-5 mr-2" />
+              Resume
+            </Button>
+          ) : (
+            <Button
+              size="lg"
+              onClick={start}
+              disabled={!canStart}
+              className="px-8"
+            >
+              <Play className="w-5 h-5 mr-2" />
+              Start Timer
+            </Button>
+          )}
           <Button
             size="lg"
-            onClick={start}
-            disabled={!canStart}
+            variant="outline"
+            onClick={pause}
+            disabled={!canPause}
             className="px-8"
           >
-            <Play className="w-5 h-5 mr-2" />
-            Start Timer
+            <Pause className="w-5 h-5 mr-2" />
+            Pause
           </Button>
           <Button
             size="lg"
