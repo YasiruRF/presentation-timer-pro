@@ -20,13 +20,14 @@ export function ControlPanel() {
       
       if (e.code === 'Space') {
         e.preventDefault();
-        if (canPause) {
-          pause();
-        } else if (state === 'PAUSED') {
+        if (state === 'PAUSED') {
           resume();
         } else if (state === 'IDLE') {
           start();
         }
+      } else if (e.code === 'KeyC' && canPause) {
+        e.preventDefault();
+        pause();
       } else if ((e.code === 'KeyR' || e.code === 'Enter') && canReset) {
         e.preventDefault();
         reset();
